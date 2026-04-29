@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generator NIK & Antropometri Anak</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- CDN SheetJS yang lebih reliable -->
+    <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #0a0f0d;
+            --bg2: #111a16;
+            --card: #152019;
+            --card2: #1a2b22;
+            --border: #2a4035;
+            --fg: #e8f0ec;
+            --muted: #7a9b8a;
+            --accent: #00e68a;
+            --accent2: #00c974;
+            --warm: #f5a623;
+            --warm2: #e8941a;
+            --danger: #ff5c5c;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            margin: 0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, h4 {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        .bg-glow {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .bg-glow::before {
+            content: '';
+            position: absolute;
+            top: -20%; left: -10%;
+            width: 50%; height: 50%;
+            background: radial-gradient(circle, rgba(0,230,138,0.06) 0%, transparent 70%);
+            animation: floatGlow 12s ease-in-out infinite;
+        }
+
+        .bg-glow::after {
+            content: '';
+            position: absolute;
+            bottom: -20%; right: -10%;
+            width: 60%; height: 60%;
+            background: radial-gradient(circle, rgba(245,166,35,0.04) 0%, transparent 70%);
+            animation: floatGlow 15s ease-in-out infinite reverse;
+        }
+
+        @keyframes floatGlow {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            33% { transform: translate(30px, -40px) scale(1.1); }
+            66% { transform: translate(-20px, 30px) scale(0.95); }
+        }
+
+        .grid-pattern {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            background-image:
+                linear-gradient(rgba(0,230,138,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,230,138,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+
+        .main-container {
+            position: relative;
+            z-index: 1;
+        }
+
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 16px;
+            background: var(--card);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(0,230,138,0.02), transparent);
+            opacity: 0;
+            transition: opacity 0.4s;
+        }
+
+        .upload-zone:hover, .upload-zone.drag-over {
+            border-color: var(--accent);
+            background: var(--card2);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(0,230,138,0.1);
+        }
+
+        .upload-zone:hover::before, .upload-zone.drag-over::before {
+            opacity: 1;
+        }
+
+        .upload-icon {
+            width: 80px; height: 80px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--card2), var(--card));
+            border: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 20px;
+            transition: all 0.4s;
+        }
+
+        .upload-zone:hover .upload-icon {
+            border-color: var(--accent);
+            box-shadow: 0 0 20px rgba(0,230,138,0.15);
+            transform: scale(1.05);
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 0.85rem;
+        }
+
+        .data-table thead th {
+            background: var(--card2);
+            color: var(--accent);
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 600;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            padding: 14px 12px;
+            border-bottom: 2px solid var(--accent);
+            white-space: nowrap;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .data-table tbody tr { transition: all 0.3s; }
+        .data-table tbody tr:hover { background: rgba(0,230,138,0.04); }
+        .data-table tbody td {
+            padding: 12px;
+            border-bottom: 1px solid rgba(42,64,53,0.5);
+            color: var(--fg);
+            white-space: nowrap;
+        }
+        .data-table tbody tr:nth-child(even) { background: rgba(21,32,25,0.5); }
+
+        .badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 10px; border-radius: 20px;
+            font-size: 0.75rem; font-weight: 600;
+        }
+        .badge-laki {
+            background: rgba(0,150,255,0.12); color: #4db8ff;
+            border: 1px solid rgba(0,150,255,0.2);
+        }
+        .badge-perempuan {
+            background: rgba(255,105,180,0.12); color: #ff7eb3;
+            border: 1px solid rgba(255,105,180,0.2);
+        }
+        .badge-terlentang {
+            background: rgba(245,166,35,0.12); color: var(--warm);
+            border: 1px solid rgba(245,166,35,0.2);
+        }
+        .badge-berdiri {
+            background: rgba(0,230,138,0.12); color: var(--accent);
+            border: 1px solid rgba(0,230,138,0.2);
+        }
+
+        .nik-cell {
+            font-family: 'Space Grotesk', monospace;
+            font-weight: 600; color: var(--warm);
+            letter-spacing: 0.08em; font-size: 0.8rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent2), var(--accent));
+            color: var(--bg); font-weight: 700;
+            padding: 12px 28px; border-radius: 12px; border: none;
+            cursor: pointer; font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.9rem; transition: all 0.3s;
+            display: inline-flex; align-items: center; gap: 8px;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 24px rgba(0,230,138,0.25);
+        }
+        .btn-primary:disabled {
+            opacity: 0.4; cursor: not-allowed;
+            transform: none; box-shadow: none;
+        }
+
+        .btn-secondary {
+            background: var(--card2); color: var(--fg);
+            font-weight: 600; padding: 10px 22px; border-radius: 10px;
+            border: 1px solid var(--border); cursor: pointer;
+            font-family: 'Space Grotesk', sans-serif; font-size: 0.85rem;
+            transition: all 0.3s;
+            display: inline-flex; align-items: center; gap: 8px;
+        }
+        .btn-secondary:hover { background: var(--border); transform: translateY(-1px); }
+
+        .btn-csv {
+            background: linear-gradient(135deg, #1a5c3a, #1a7a4a);
+            color: #fff; font-weight: 700;
+            padding: 12px 28px; border-radius: 12px; border: 1px solid #2a8a5a;
+            cursor: pointer; font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.9rem; transition: all 0.3s;
+            display: inline-flex; align-items: center; gap: 8px;
+        }
+        .btn-csv:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 24px rgba(0,180,100,0.2);
+        }
+
+        .toast {
+            position: fixed; top: 24px; right: 24px; z-index: 9999;
+            padding: 14px 24px; border-radius: 12px;
+            font-weight: 600; font-size: 0.9rem;
+            display: flex; align-items: center; gap: 10px;
+            transform: translateX(120%);
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            max-width: 90vw;
+        }
+        .toast.show { transform: translateX(0); }
+        .toast-success {
+            background: linear-gradient(135deg, #152019, #1a2b22);
+            border: 1px solid var(--accent); color: var(--accent);
+        }
+        .toast-error {
+            background: linear-gradient(135deg, #1f1215, #2b1a1e);
+            border: 1px solid var(--danger); color: var(--danger);
+        }
+
+        .table-scroll {
+            max-height: 65vh; overflow: auto;
+            border-radius: 12px; border: 1px solid var(--border);
+        }
+        .table-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+        .table-scroll::-webkit-scrollbar-track { background: var(--card); }
+        .table-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        .table-scroll::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+        .stat-card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 14px; padding: 20px; transition: all 0.3s;
+        }
+        .stat-card:hover {
+            border-color: var(--accent); transform: translateY(-3px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+        }
+
+        .info-card {
+            background: linear-gradient(135deg, var(--card), var(--card2));
+            border: 1px solid var(--border); border-radius: 14px; padding: 24px;
+        }
+
+        .pulse-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--accent); animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(0,230,138,0.4); }
+            50% { box-shadow: 0 0 0 8px rgba(0,230,138,0); }
+        }
+
+        .fade-in { animation: fadeIn 0.6s ease-out forwards; opacity: 0; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in-delay-1 { animation-delay: 0.1s; }
+        .fade-in-delay-2 { animation-delay: 0.2s; }
+        .fade-in-delay-3 { animation-delay: 0.3s; }
+        .fade-in-delay-4 { animation-delay: 0.4s; }
+
+        .counter {
+            font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 2rem;
+            background: linear-gradient(135deg, var(--accent), var(--warm));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .file-info {
+            background: var(--card2); border: 1px solid var(--border);
+            border-radius: 10px; padding: 12px 18px;
+            display: flex; align-items: center; gap: 12px;
+        }
+
+        /* Status indikator library */
+        .lib-status {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: 0.72rem; padding: 4px 10px;
+            border-radius: 20px; font-weight: 600;
+        }
+        .lib-ok {
+            background: rgba(0,230,138,0.1); color: var(--accent);
+            border: 1px solid rgba(0,230,138,0.2);
+        }
+        .lib-fail {
+            background: rgba(255,92,92,0.1); color: var(--danger);
+            border: 1px solid rgba(255,92,92,0.2);
+        }
+
+        .particle {
+            position: fixed; width: 3px; height: 3px;
+            border-radius: 50%; background: var(--accent);
+            opacity: 0.15; pointer-events: none; z-index: 0;
+        }
+
+        @media (max-width: 768px) {
+            .data-table { font-size: 0.72rem; }
+            .data-table thead th, .data-table tbody td { padding: 8px 6px; }
+            .counter { font-size: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-glow"></div>
+    <div class="grid-pattern"></div>
+    <div id="particles"></div>
+
+    <div id="toast" class="toast" role="alert" aria-live="assertive"></div>
+
+    <div class="main-container">
+        <header class="py-8 px-6 text-center">
+            <div class="max-w-4xl mx-auto">
+                <div class="flex items-center justify-center gap-3 mb-4">
+                    <div class="pulse-dot"></div>
+                    <span style="color: var(--muted); font-size: 0.8rem; letter-spacing: 0.15em; text-transform: uppercase; font-weight: 600;">Sistem Informasi Kesehatan Anak</span>
+                    <div class="pulse-dot"></div>
+                </div>
+                <h1 class="text-4xl md:text-5xl font-bold mb-4" style="line-height:1.15;">
+                    Generator <span style="color: var(--accent);">NIK</span> &amp; Standar
+                    <span style="color: var(--warm);">Antropometri</span>
+                </h1>
+                <p style="color: var(--muted); max-width: 600px; margin: 0 auto; font-size: 0.95rem; line-height: 1.7;">
+                    Upload file Excel berisi data Nama, Tanggal Lahir, dan Jenis Kelamin untuk menghasilkan NIK otomatis beserta parameter antropometri ideal sesuai Permenkes No. 2 Tahun 2020.
+                </p>
+                <!-- Status library -->
+                <div class="flex items-center justify-center gap-3 mt-5 flex-wrap">
+                    <span class="lib-status" id="libStatusXlsx">
+                        <i class="fas fa-circle-notch fa-spin"></i> Memuat SheetJS...
+                    </span>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-7xl mx-auto px-4 md:px-6 pb-16">
+            <section class="mb-10">
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div>
+                        <div class="upload-zone p-10 text-center" id="uploadZone"
+                             ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)"
+                             ondrop="handleDrop(event)" onclick="document.getElementById('fileInput').click()"
+                             role="button" tabindex="0" aria-label="Area upload file Excel"
+                             onkeydown="if(event.key==='Enter')this.click()">
+                            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFile(this.files[0])">
+                            <div class="upload-icon">
+                                <i class="fas fa-file-excel text-2xl" style="color: var(--accent);"></i>
+                            </div>
+                            <h3 class="text-lg font-bold mb-2">Upload File Excel</h3>
+                            <p style="color: var(--muted); font-size: 0.85rem; margin-bottom: 16px;">
+                                Seret & lepas file di sini, atau klik untuk memilih
+                            </p>
+                            <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+                                <span style="background: var(--card2); border: 1px solid var(--border); padding: 4px 12px; border-radius: 6px; font-size: 0.75rem; color: var(--muted);">.XLSX</span>
+                                <span style="background: var(--card2); border: 1px solid var(--border); padding: 4px 12px; border-radius: 6px; font-size: 0.75rem; color: var(--muted);">.XLS</span>
+                                <span style="background: var(--card2); border: 1px solid var(--border); padding: 4px 12px; border-radius: 6px; font-size: 0.75rem; color: var(--muted);">.CSV</span>
+                            </div>
+                        </div>
+                        <div id="fileInfo" class="file-info mt-4" style="display: none;">
+                            <i class="fas fa-file-circle-check" style="color: var(--accent);"></i>
+                            <div>
+                                <div style="font-weight: 600; font-size: 0.85rem;" id="fileName"></div>
+                                <div style="color: var(--muted); font-size: 0.75rem;" id="fileSize"></div>
+                            </div>
+                            <button onclick="resetAll()" style="margin-left: auto; background: none; border: none; color: var(--danger); cursor: pointer; font-size: 1rem;" aria-label="Hapus file">
+                                <i class="fas fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="info-card">
+                        <h3 class="text-lg font-bold mb-4 flex items-center gap-2">
+                            <i class="fas fa-circle-info" style="color: var(--accent);"></i>
+                            Format Excel yang Diperlukan
+                        </h3>
+                        <div style="overflow-x: auto;">
+                            <table class="data-table" style="border: 1px solid var(--border); border-radius: 8px;">
+                                <thead>
+                                    <tr>
+                                        <th>Nama</th>
+                                        <th>Tanggal Lahir</th>
+                                        <th>Jenis Kelamin</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Budi Santoso</td>
+                                        <td>2023-05-15</td>
+                                        <td><span class="badge badge-laki">Laki-laki</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Siti Aminah</td>
+                                        <td>2022-11-20</td>
+                                        <td><span class="badge badge-perempuan">Perempuan</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-4" style="font-size: 0.8rem; color: var(--muted); line-height: 1.8;">
+                            <p><i class="fas fa-check" style="color: var(--accent); margin-right: 6px;"></i>Tanggal lahir bisa format: YYYY-MM-DD, DD/MM/YYYY, atau DD-MM-YYYY</p>
+                            <p><i class="fas fa-check" style="color: var(--accent); margin-right: 6px;"></i>Jenis kelamin: Laki-laki, Perempuan, L, P, LK, PR</p>
+                            <p><i class="fas fa-check" style="color: var(--accent); margin-right: 6px;"></i>Usia anak: 0 - 59 bulan (di bawah 5 tahun)</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="statsSection" class="mb-8" style="display: none;">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="stat-card fade-in fade-in-delay-1">
+                        <div style="color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px;">Total Data</div>
+                        <div class="counter" id="statTotal">0</div>
+                    </div>
+                    <div class="stat-card fade-in fade-in-delay-2">
+                        <div style="color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px;">Laki-laki</div>
+                        <div class="counter" id="statMale">0</div>
+                    </div>
+                    <div class="stat-card fade-in fade-in-delay-3">
+                        <div style="color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px;">Perempuan</div>
+                        <div class="counter" id="statFemale">0</div>
+                    </div>
+                    <div class="stat-card fade-in fade-in-delay-4">
+                        <div style="color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px;">Rentang Usia</div>
+                        <div class="counter" id="statAge" style="font-size: 1.3rem;">-</div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="actionSection" class="mb-6" style="display: none;">
+                <div class="flex flex-wrap gap-3">
+                    <button class="btn-primary" onclick="exportToExcel()" id="btnExport">
+                        <i class="fas fa-file-excel"></i> Export ke Excel (.xlsx)
+                    </button>
+                    <button class="btn-csv" onclick="exportToCSV()" id="btnExportCsv">
+                        <i class="fas fa-file-csv"></i> Export ke CSV
+                    </button>
+                    <button class="btn-secondary" onclick="resetAll()">
+                        <i class="fas fa-rotate-left"></i> Reset Data
+                    </button>
+                </div>
+                <p style="color: var(--muted); font-size: 0.75rem; margin-top: 8px;">
+                    <i class="fas fa-lightbulb" style="color: var(--warm); margin-right: 4px;"></i>
+                    Jika Export Excel gagal, gunakan Export CSV sebagai alternatif. File CSV bisa dibuka di Excel.
+                </p>
+            </section>
+
+            <section id="tableSection" style="display: none;">
+                <div class="table-scroll">
+                    <table class="data-table" id="resultTable">
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Nama</th>
+                                <th>Tanggal Lahir</th>
+                                <th>Usia (Bulan)</th>
+                                <th>Jenis Kelamin</th>
+                                <th>NIK</th>
+                                <th>BB Ideal (kg)</th>
+                                <th>TB Ideal (cm)</th>
+                                <th>Cara Ukur TB</th>
+                                <th>LILA (cm)</th>
+                                <th>Lingkar Kepala (cm)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="mt-12">
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div class="info-card">
+                        <h3 class="text-base font-bold mb-3 flex items-center gap-2">
+                            <i class="fas fa-id-card" style="color: var(--warm);"></i>
+                            Format NIK yang Dihasilkan
+                        </h3>
+                        <div style="background: var(--bg); border-radius: 10px; padding: 16px; font-family: 'Space Grotesk', monospace; font-size: 0.85rem; margin-bottom: 12px;">
+                            <span style="color: var(--muted);">160215</span><span style="color: var(--accent);">551523</span><span style="color: var(--warm);">4827</span>
+                        </div>
+                        <div style="font-size: 0.8rem; color: var(--muted); line-height: 2;">
+                            <p><span style="color: var(--muted); font-weight: 700;">160215</span> — Kode wilayah (tetap)</p>
+                            <p><span style="color: var(--accent); font-weight: 700;">551523</span> — Tanggal lahir (DDMMYY). Perempuan: DD + 40</p>
+                            <p><span style="color: var(--warm); font-weight: 700;">4827</span> — Nomor urut acak (0001-9999)</p>
+                        </div>
+                    </div>
+                    <div class="info-card">
+                        <h3 class="text-base font-bold mb-3 flex items-center gap-2">
+                            <i class="fas fa-ruler-vertical" style="color: var(--accent);"></i>
+                            Cara Ukur Tinggi Badan
+                        </h3>
+                        <div style="font-size: 0.85rem; line-height: 2;">
+                            <p class="flex items-center gap-2">
+                                <span class="badge badge-terlentang"><i class="fas fa-bed"></i> Terlentang</span>
+                                Usia 0 - 23 bulan (panjang badan / length)
+                            </p>
+                            <p class="flex items-center gap-2">
+                                <span class="badge badge-berdiri"><i class="fas fa-person"></i> Berdiri</span>
+                                Usia 24 - 59 bulan (tinggi badan / height)
+                            </p>
+                        </div>
+                        <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.78rem; color: var(--muted); line-height: 1.7;">
+                            Perbedaan cara ukur ini mengikuti standar WHO dan Permenkes No. 2 Tahun 2020. Pengukuran terlentang menggunakan infantometer, sedangkan berdiri menggunakan stadiometer.
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="py-8 text-center" style="border-top: 1px solid var(--border); color: var(--muted); font-size: 0.8rem;">
+            <p>Referensi: Peraturan Menteri Kesehatan Republik Indonesia Nomor 2 Tahun 2020 tentang Standar Antropometri Anak</p>
+            <p class="mt-1">Data NIK bersifat simulasi dan tidak untuk keperluan administrasi resmi.</p>
+        </footer>
+    </div>
+
+    <script>
+        // ============================================================
+        // DETEKSI KETERSEDIAAN LIBRARY XLSX
+        // ============================================================
+        let xlsxReady = false;
+
+        function checkXlsxLibrary() {
+            const statusEl = document.getElementById('libStatusXlsx');
+            if (typeof XLSX !== 'undefined') {
+                xlsxReady = true;
+                statusEl.className = 'lib-status lib-ok';
+                statusEl.innerHTML = '<i class="fas fa-circle-check"></i> SheetJS loaded';
+                return true;
+            }
+            statusEl.className = 'lib-status lib-fail';
+            statusEl.innerHTML = '<i class="fas fa-circle-xmark"></i> SheetJS gagal dimuat';
+            return false;
+        }
+
+        // Cek saat pertama kali
+        setTimeout(checkXlsxLibrary, 2000);
+        // Jika belum berhasil, coba lagi 3 detik kemudian
+        setTimeout(checkXlsxLibrary, 5000);
+
+        // ============================================================
+        // DATA ANTROPOMETRI PERMENKES NO. 2 TAHUN 2020
+        // Median: BB(kg), TB/PB(cm), LILA(cm), LK(cm)
+        // ============================================================
+        const anthropometryData = {
+            male: {
+                0:  { bb: 3.3,  tb: 49.9, lila: 9.5,  lk: 34.5 },
+                1:  { bb: 4.5,  tb: 54.7, lila: 10.7, lk: 37.3 },
+                2:  { bb: 5.6,  tb: 58.4, lila: 11.4, lk: 39.1 },
+                3:  { bb: 6.4,  tb: 61.4, lila: 11.9, lk: 40.5 },
+                4:  { bb: 7.0,  tb: 63.9, lila: 12.3, lk: 41.5 },
+                5:  { bb: 7.5,  tb: 65.9, lila: 12.6, lk: 42.2 },
+                6:  { bb: 7.9,  tb: 67.6, lila: 12.8, lk: 43.0 },
+                7:  { bb: 8.3,  tb: 69.2, lila: 13.0, lk: 43.5 },
+                8:  { bb: 8.6,  tb: 70.6, lila: 13.2, lk: 44.0 },
+                9:  { bb: 8.9,  tb: 72.0, lila: 13.4, lk: 44.4 },
+                10: { bb: 9.2,  tb: 73.3, lila: 13.5, lk: 44.8 },
+                11: { bb: 9.4,  tb: 74.5, lila: 13.7, lk: 45.1 },
+                12: { bb: 9.6,  tb: 75.7, lila: 13.8, lk: 45.4 },
+                13: { bb: 9.8,  tb: 76.9, lila: 14.0, lk: 45.7 },
+                14: { bb: 10.0, tb: 78.0, lila: 14.1, lk: 45.9 },
+                15: { bb: 10.2, tb: 79.1, lila: 14.2, lk: 46.1 },
+                16: { bb: 10.4, tb: 80.2, lila: 14.3, lk: 46.3 },
+                17: { bb: 10.5, tb: 81.2, lila: 14.4, lk: 46.5 },
+                18: { bb: 10.7, tb: 82.3, lila: 14.5, lk: 46.7 },
+                19: { bb: 10.9, tb: 83.2, lila: 14.6, lk: 46.8 },
+                20: { bb: 11.0, tb: 84.2, lila: 14.7, lk: 47.0 },
+                21: { bb: 11.2, tb: 85.1, lila: 14.8, lk: 47.1 },
+                22: { bb: 11.3, tb: 86.0, lila: 14.9, lk: 47.3 },
+                23: { bb: 11.5, tb: 86.9, lila: 14.9, lk: 47.4 },
+                24: { bb: 11.7, tb: 87.8, lila: 15.0, lk: 47.5 },
+                25: { bb: 11.8, tb: 88.7, lila: 15.1, lk: 47.6 },
+                26: { bb: 12.0, tb: 89.5, lila: 15.1, lk: 47.7 },
+                27: { bb: 12.1, tb: 90.3, lila: 15.2, lk: 47.9 },
+                28: { bb: 12.3, tb: 91.1, lila: 15.2, lk: 48.0 },
+                29: { bb: 12.4, tb: 91.9, lila: 15.3, lk: 48.1 },
+                30: { bb: 12.5, tb: 92.7, lila: 15.3, lk: 48.2 },
+                31: { bb: 12.7, tb: 93.4, lila: 15.4, lk: 48.3 },
+                32: { bb: 12.8, tb: 94.1, lila: 15.4, lk: 48.4 },
+                33: { bb: 12.9, tb: 94.9, lila: 15.5, lk: 48.5 },
+                34: { bb: 13.1, tb: 95.6, lila: 15.5, lk: 48.6 },
+                35: { bb: 13.2, tb: 96.3, lila: 15.6, lk: 48.7 },
+                36: { bb: 13.3, tb: 96.1, lila: 15.6, lk: 48.8 },
+                37: { bb: 13.5, tb: 96.7, lila: 15.6, lk: 48.9 },
+                38: { bb: 13.6, tb: 97.3, lila: 15.7, lk: 48.9 },
+                39: { bb: 13.7, tb: 97.9, lila: 15.7, lk: 49.0 },
+                40: { bb: 13.9, tb: 98.5, lila: 15.8, lk: 49.1 },
+                41: { bb: 14.0, tb: 99.1, lila: 15.8, lk: 49.1 },
+                42: { bb: 14.1, tb: 99.7, lila: 15.8, lk: 49.2 },
+                43: { bb: 14.3, tb: 100.3, lila: 15.9, lk: 49.3 },
+                44: { bb: 14.4, tb: 100.9, lila: 15.9, lk: 49.3 },
+                45: { bb: 14.5, tb: 101.5, lila: 16.0, lk: 49.4 },
+                46: { bb: 14.7, tb: 102.1, lila: 16.0, lk: 49.4 },
+                47: { bb: 14.8, tb: 102.7, lila: 16.0, lk: 49.5 },
+                48: { bb: 14.9, tb: 103.3, lila: 16.1, lk: 49.6 },
+                49: { bb: 15.1, tb: 103.8, lila: 16.1, lk: 49.6 },
+                50: { bb: 15.2, tb: 104.4, lila: 16.1, lk: 49.7 },
+                51: { bb: 15.3, tb: 105.0, lila: 16.2, lk: 49.7 },
+                52: { bb: 15.5, tb: 105.6, lila: 16.2, lk: 49.8 },
+                53: { bb: 15.6, tb: 106.1, lila: 16.2, lk: 49.8 },
+                54: { bb: 15.7, tb: 106.7, lila: 16.3, lk: 49.9 },
+                55: { bb: 15.9, tb: 107.2, lila: 16.3, lk: 49.9 },
+                56: { bb: 16.0, tb: 107.8, lila: 16.3, lk: 50.0 },
+                57: { bb: 16.1, tb: 108.3, lila: 16.4, lk: 50.0 },
+                58: { bb: 16.3, tb: 108.9, lila: 16.4, lk: 50.1 },
+                59: { bb: 16.4, tb: 109.4, lila: 16.4, lk: 50.1 }
+            },
+            female: {
+                0:  { bb: 3.2,  tb: 49.1, lila: 9.3,  lk: 33.9 },
+                1:  { bb: 4.2,  tb: 53.7, lila: 10.4, lk: 36.6 },
+                2:  { bb: 5.1,  tb: 57.1, lila: 11.1, lk: 38.3 },
+                3:  { bb: 5.8,  tb: 59.8, lila: 11.5, lk: 39.5 },
+                4:  { bb: 6.4,  tb: 62.1, lila: 11.9, lk: 40.4 },
+                5:  { bb: 6.9,  tb: 64.0, lila: 12.2, lk: 41.2 },
+                6:  { bb: 7.3,  tb: 65.7, lila: 12.4, lk: 41.8 },
+                7:  { bb: 7.6,  tb: 67.3, lila: 12.6, lk: 42.3 },
+                8:  { bb: 7.9,  tb: 68.7, lila: 12.7, lk: 42.7 },
+                9:  { bb: 8.2,  tb: 70.1, lila: 12.9, lk: 43.1 },
+                10: { bb: 8.5,  tb: 71.5, lila: 13.0, lk: 43.4 },
+                11: { bb: 8.7,  tb: 72.8, lila: 13.2, lk: 43.7 },
+                12: { bb: 8.9,  tb: 74.0, lila: 13.3, lk: 43.9 },
+                13: { bb: 9.1,  tb: 75.2, lila: 13.4, lk: 44.2 },
+                14: { bb: 9.3,  tb: 76.4, lila: 13.5, lk: 44.4 },
+                15: { bb: 9.5,  tb: 77.5, lila: 13.6, lk: 44.6 },
+                16: { bb: 9.6,  tb: 78.6, lila: 13.7, lk: 44.8 },
+                17: { bb: 9.8,  tb: 79.6, lila: 13.8, lk: 44.9 },
+                18: { bb: 10.0, tb: 80.7, lila: 13.9, lk: 45.1 },
+                19: { bb: 10.1, tb: 81.7, lila: 14.0, lk: 45.2 },
+                20: { bb: 10.3, tb: 82.6, lila: 14.0, lk: 45.4 },
+                21: { bb: 10.5, tb: 83.6, lila: 14.1, lk: 45.5 },
+                22: { bb: 10.6, tb: 84.5, lila: 14.2, lk: 45.6 },
+                23: { bb: 10.8, tb: 85.4, lila: 14.2, lk: 45.7 },
+                24: { bb: 11.0, tb: 86.4, lila: 14.3, lk: 45.9 },
+                25: { bb: 11.1, tb: 87.3, lila: 14.3, lk: 46.0 },
+                26: { bb: 11.3, tb: 88.1, lila: 14.4, lk: 46.0 },
+                27: { bb: 11.4, tb: 89.0, lila: 14.4, lk: 46.1 },
+                28: { bb: 11.6, tb: 89.8, lila: 14.5, lk: 46.2 },
+                29: { bb: 11.7, tb: 90.6, lila: 14.5, lk: 46.3 },
+                30: { bb: 11.9, tb: 91.5, lila: 14.6, lk: 46.4 },
+                31: { bb: 12.0, tb: 92.3, lila: 14.6, lk: 46.5 },
+                32: { bb: 12.1, tb: 93.1, lila: 14.6, lk: 46.5 },
+                33: { bb: 12.3, tb: 93.9, lila: 14.7, lk: 46.6 },
+                34: { bb: 12.4, tb: 94.7, lila: 14.7, lk: 46.7 },
+                35: { bb: 12.5, tb: 95.5, lila: 14.8, lk: 46.8 },
+                36: { bb: 12.7, tb: 95.1, lila: 14.8, lk: 46.8 },
+                37: { bb: 12.8, tb: 95.8, lila: 14.8, lk: 46.9 },
+                38: { bb: 12.9, tb: 96.4, lila: 14.9, lk: 46.9 },
+                39: { bb: 13.1, tb: 97.1, lila: 14.9, lk: 47.0 },
+                40: { bb: 13.2, tb: 97.7, lila: 15.0, lk: 47.1 },
+                41: { bb: 13.3, tb: 98.4, lila: 15.0, lk: 47.1 },
+                42: { bb: 13.5, tb: 99.0, lila: 15.0, lk: 47.2 },
+                43: { bb: 13.6, tb: 99.6, lila: 15.0, lk: 47.2 },
+                44: { bb: 13.7, tb: 100.3, lila: 15.1, lk: 47.3 },
+                45: { bb: 13.9, tb: 100.9, lila: 15.1, lk: 47.3 },
+                46: { bb: 14.0, tb: 101.5, lila: 15.1, lk: 47.4 },
+                47: { bb: 14.1, tb: 102.2, lila: 15.2, lk: 47.4 },
+                48: { bb: 14.2, tb: 102.8, lila: 15.2, lk: 47.5 },
+                49: { bb: 14.4, tb: 103.4, lila: 15.2, lk: 47.5 },
+                50: { bb: 14.5, tb: 104.0, lila: 15.3, lk: 47.6 },
+                51: { bb: 14.6, tb: 104.6, lila: 15.3, lk: 47.6 },
+                52: { bb: 14.8, tb: 105.2, lila: 15.3, lk: 47.7 },
+                53: { bb: 14.9, tb: 105.8, lila: 15.4, lk: 47.7 },
+                54: { bb: 15.0, tb: 106.4, lila: 15.4, lk: 47.8 },
+                55: { bb: 15.1, tb: 107.0, lila: 15.4, lk: 47.8 },
+                56: { bb: 15.3, tb: 107.5, lila: 15.4, lk: 47.9 },
+                57: { bb: 15.4, tb: 108.1, lila: 15.5, lk: 47.9 },
+                58: { bb: 15.5, tb: 108.7, lila: 15.5, lk: 48.0 },
+                59: { bb: 15.7, tb: 109.2, lila: 15.5, lk: 48.0 }
+            }
+        };
+
+        let processedData = [];
+
+        // ============================================================
+        // FUNGSI UTILITAS
+        // ============================================================
+
+        function parseDate(value) {
+            if (!value) return null;
+            if (value instanceof Date && !isNaN(value)) return value;
+            if (typeof value === 'number') {
+                const excelEpoch = new Date(1899, 11, 30);
+                const date = new Date(excelEpoch.getTime() + value * 86400000);
+                if (!isNaN(date)) return date;
+            }
+            const str = String(value).trim();
+            let m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+            if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+            m = str.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/);
+            if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+            m = str.match(/^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$/);
+            if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+            const d = new Date(str);
+            if (!isNaN(d)) return d;
+            return null;
+        }
+
+        function formatDate(date) {
+            const dd = String(date.getDate()).padStart(2, '0');
+            const mm = String(date.getMonth() + 1).padStart(2, '0');
+            const yyyy = date.getFullYear();
+            return `${dd}/${mm}/${yyyy}`;
+        }
+
+        function normalizeGender(value) {
+            if (!value) return null;
+            const s = String(value).trim().toLowerCase();
+            if (['laki-laki', 'laki', 'lk', 'l'].includes(s)) return 'male';
+            if (['perempuan', 'pr', 'p'].includes(s)) return 'female';
+            return null;
+        }
+
+        function calcAgeMonths(birthDate, refDate) {
+            if (!birthDate) return null;
+            const ref = refDate || new Date();
+            const years = ref.getFullYear() - birthDate.getFullYear();
+            const months = ref.getMonth() - birthDate.getMonth();
+            const days = ref.getDate() - birthDate.getDate();
+            let totalMonths = years * 12 + months;
+            if (days < 0) totalMonths--;
+            return totalMonths;
+        }
+
+        function interpolate(monthAge, gender, param) {
+            const data = anthropometryData[gender];
+            if (!data) return null;
+            const clampedAge = Math.max(0, Math.min(59, monthAge));
+            const ageFloor = Math.floor(clampedAge);
+            const ageCeil = Math.ceil(clampedAge);
+            const fraction = clampedAge - ageFloor;
+            if (ageFloor === ageCeil || !data[ageCeil]) {
+                return data[ageFloor] ? data[ageFloor][param] : null;
+            }
+            const valFloor = data[ageFloor][param];
+            const valCeil = data[ageCeil][param];
+            if (valFloor === null || valCeil === null) return valFloor || valCeil;
+            const interpolated = valFloor + (valCeil - valFloor) * fraction;
+            return Math.round(interpolated * 10) / 10;
+        }
+
+        function generateNIK(birthDate, gender) {
+            const dd = birthDate.getDate();
+            const mm = birthDate.getMonth() + 1;
+            const yy = birthDate.getFullYear() % 100;
+            let dayPart;
+            if (gender === 'female') {
+                dayPart = String(dd + 40).padStart(2, '0');
+            } else {
+                dayPart = String(dd).padStart(2, '0');
+            }
+            const datePart = dayPart + String(mm).padStart(2, '0') + String(yy).padStart(2, '0');
+            const randomPart = String(Math.floor(Math.random() * 9999) + 1).padStart(4, '0');
+            return '160215' + datePart + randomPart;
+        }
+
+        function getMeasurementMethod(ageMonths) {
+            return ageMonths <= 23 ? 'Terlentang' : 'Berdiri';
+        }
+
+        // ============================================================
+        // UPLOAD & PARSE
+        // ============================================================
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            document.getElementById('uploadZone').classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            document.getElementById('uploadZone').classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            document.getElementById('uploadZone').classList.remove('drag-over');
+            if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+        }
+
+        function handleFile(file) {
+            if (!file) return;
+            const validExts = ['.xlsx', '.xls', '.csv'];
+            const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase();
+            if (!validExts.includes(ext)) {
+                showToast('Format file tidak didukung. Gunakan .xlsx, .xls, atau .csv', 'error');
+                return;
+            }
+
+            // Cek apakah library XLSX tersedia
+            if (typeof XLSX === 'undefined') {
+                showToast('Library SheetJS belum dimuat. Tunggu beberapa saat atau refresh halaman.', 'error');
+                checkXlsxLibrary();
+                return;
+            }
+
+            document.getElementById('fileInfo').style.display = 'flex';
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                    const sheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+                    if (jsonData.length === 0) {
+                        showToast('File kosong atau tidak ada data yang bisa dibaca', 'error');
+                        return;
+                    }
+                    processJsonData(jsonData);
+                } catch (err) {
+                    console.error('Error membaca file:', err);
+                    showToast('Gagal membaca file: ' + err.message, 'error');
+                }
+            };
+            reader.onerror = function() {
+                showToast('Gagal membaca file. Coba lagi.', 'error');
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / 1048576).toFixed(1) + ' MB';
+        }
+
+        // ============================================================
+        // PROSES DATA
+        // ============================================================
+
+        function processJsonData(jsonData) {
+            processedData = [];
+            const refDate = new Date();
+            let errors = [];
+
+            jsonData.forEach((row, index) => {
+                const name = findColumnValue(row, ['nama', 'name', 'nm']);
+                const rawDate = findColumnValue(row, ['tanggal lahir', 'tgl lahir', 'tanggal_lahir', 'tgl_lahir', 'lahir', 'tanggal', 'tgl', 'birth date', 'dob']);
+                const rawGender = findColumnValue(row, ['jenis kelamin', 'jenis_kelamin', 'jk', 'gender', 'sex', 'kelamin']);
+
+                if (!name && !rawDate && !rawGender) return;
+                if (!name) { errors.push(`Baris ${index + 2}: Nama tidak ditemukan`); return; }
+                if (!rawDate) { errors.push(`Baris ${index + 2}: Tanggal lahir tidak ditemukan`); return; }
+                if (!rawGender) { errors.push(`Baris ${index + 2}: Jenis kelamin tidak ditemukan`); return; }
+
+                const birthDate = parseDate(rawDate);
+                if (!birthDate) { errors.push(`Baris ${index + 2}: Format tanggal tidak valid ("${rawDate}")`); return; }
+
+                const gender = normalizeGender(rawGender);
+                if (!gender) { errors.push(`Baris ${index + 2}: Jenis kelamin tidak valid ("${rawGender}")`); return; }
+
+                const ageMonths = calcAgeMonths(birthDate, refDate);
+                if (ageMonths === null || ageMonths < 0) { errors.push(`Baris ${index + 2}: Tanggal lahir di masa depan`); return; }
+                if (ageMonths > 59) { errors.push(`Baris ${index + 2}: Usia ${ageMonths} bulan melebihi 59 bulan`); return; }
+
+                const nik = generateNIK(birthDate, gender);
+                const bbIdeal = interpolate(ageMonths, gender, 'bb');
+                const tbIdeal = interpolate(ageMonths, gender, 'tb');
+                const lila = interpolate(ageMonths, gender, 'lila');
+                const lk = interpolate(ageMonths, gender, 'lk');
+                const caraUkur = getMeasurementMethod(ageMonths);
+
+                processedData.push({
+                    no: processedData.length + 1,
+                    nama: String(name).trim(),
+                    tanggalLahir: formatDate(birthDate),
+                    usiaBulan: ageMonths,
+                    jenisKelamin: gender,
+                    nik: nik,
+                    bbIdeal: bbIdeal,
+                    tbIdeal: tbIdeal,
+                    caraUkur: caraUkur,
+                    lila: lila,
+                    lingkarKepala: lk
+                });
+            });
+
+            if (errors.length > 0) {
+                console.warn('Kesalahan:', errors);
+                showToast(`${errors.length} baris dilewati. Lihat console (F12) untuk detail.`, 'error');
+            }
+
+            if (processedData.length === 0) {
+                showToast('Tidak ada data yang valid untuk diproses', 'error');
+                return;
+            }
+
+            renderResults();
+            showToast(`Berhasil memproses ${processedData.length} data`, 'success');
+        }
+
+        function findColumnValue(row, possibleKeys) {
+            for (const key of possibleKeys) {
+                if (row.hasOwnProperty(key) && row[key] !== '' && row[key] !== null && row[key] !== undefined) {
+                    return row[key];
+                }
+            }
+            const lowerKeys = Object.keys(row);
+            for (const key of possibleKeys) {
+                const found = lowerKeys.find(k => k.toLowerCase().trim() === key);
+                if (found && row[found] !== '' && row[found] !== null && row[found] !== undefined) {
+                    return row[found];
+                }
+            }
+            return null;
+        }
+
+        // ============================================================
+        // RENDER HASIL
+        // ============================================================
+
+        function renderResults() {
+            const tbody = document.getElementById('resultBody');
+            tbody.innerHTML = '';
+
+            processedData.forEach((item, idx) => {
+                const tr = document.createElement('tr');
+                tr.style.animation = `fadeIn 0.4s ease-out ${idx * 0.03}s forwards`;
+                tr.style.opacity = '0';
+
+                const genderBadge = item.jenisKelamin === 'male'
+                    ? '<span class="badge badge-laki"><i class="fas fa-mars"></i> Laki-laki</span>'
+                    : '<span class="badge badge-perempuan"><i class="fas fa-venus"></i> Perempuan</span>';
+                const caraUkurBadge = item.caraUkur === 'Terlentang'
+                    ? '<span class="badge badge-terlentang"><i class="fas fa-bed"></i> Terlentang</span>'
+                    : '<span class="badge badge-berdiri"><i class="fas fa-person"></i> Berdiri</span>';
+
+                tr.innerHTML = `
+                    <td style="text-align:center; color: var(--muted);">${item.no}</td>
+                    <td style="font-weight: 600;">${escapeHtml(item.nama)}</td>
+                    <td>${item.tanggalLahir}</td>
+                    <td style="text-align:center; font-weight: 600;">${item.usiaBulan}</td>
+                    <td>${genderBadge}</td>
+                    <td class="nik-cell">${item.nik}</td>
+                    <td style="text-align:center; font-weight: 600;">${item.bbIdeal}</td>
+                    <td style="text-align:center; font-weight: 600;">${item.tbIdeal}</td>
+                    <td style="text-align:center;">${caraUkurBadge}</td>
+                    <td style="text-align:center;">${item.lila}</td>
+                    <td style="text-align:center;">${item.lingkarKepala}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('statsSection').style.display = 'block';
+            document.getElementById('actionSection').style.display = 'block';
+            document.getElementById('tableSection').style.display = 'block';
+            updateStats();
+
+            setTimeout(() => {
+                document.getElementById('statsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 200);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function updateStats() {
+            const total = processedData.length;
+            const male = processedData.filter(d => d.jenisKelamin === 'male').length;
+            const female = processedData.filter(d => d.jenisKelamin === 'female').length;
+            const ages = processedData.map(d => d.usiaBulan);
+            animateCounter('statTotal', total);
+            animateCounter('statMale', male);
+            animateCounter('statFemale', female);
+            document.getElementById('statAge').textContent = `${Math.min(...ages)} - ${Math.max(...ages)} bln`;
+        }
+
+        function animateCounter(id, target) {
+            const el = document.getElementById(id);
+            const duration = 600;
+            const start = performance.now();
+            function update(now) {
+                const progress = Math.min((now - start) / duration, 1);
+                const eased = 1 - Math.pow(1 - progress, 4);
+                el.textContent = Math.round(target * eased);
+                if (progress < 1) requestAnimationFrame(update);
+            }
+            requestAnimationFrame(update);
+        }
+
+        // ============================================================
+        // EXPORT KE EXCEL (.xlsx) — menggunakan XLSX library
+        // ============================================================
+        function exportToExcel() {
+            if (processedData.length === 0) {
+                showToast('Tidak ada data untuk diexport', 'error');
+                return;
+            }
+
+            // Cek ketersediaan library
+            if (typeof XLSX === 'undefined') {
+                showToast('Library SheetJS tidak tersedia. Gunakan Export CSV sebagai alternatif.', 'error');
+                checkXlsxLibrary();
+                return;
+            }
+
+            try {
+                const exportData = processedData.map(item => ({
+                    'No': item.no,
+                    'Nama': item.nama,
+                    'Tanggal Lahir': item.tanggalLahir,
+                    'Usia (Bulan)': item.usiaBulan,
+                    'Jenis Kelamin': item.jenisKelamin === 'male' ? 'Laki-laki' : 'Perempuan',
+                    'NIK': item.nik,
+                    'BB Ideal (kg)': item.bbIdeal,
+                    'TB Ideal (cm)': item.tbIdeal,
+                    'Cara Ukur TB': item.caraUkur,
+                    'LILA (cm)': item.lila,
+                    'Lingkar Kepala (cm)': item.lingkarKepala
+                }));
+
+                const ws = XLSX.utils.json_to_sheet(exportData);
+                ws['!cols'] = [
+                    { wch: 4 }, { wch: 25 }, { wch: 14 }, { wch: 12 },
+                    { wch: 14 }, { wch: 20 }, { wch: 14 }, { wch: 14 },
+                    { wch: 14 }, { wch: 12 }, { wch: 18 }
+                ];
+
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Hasil Antropometri');
+
+                // Gunakan write lalu manual download (lebih reliable dari writeFile)
+                const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+                const blob = new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                downloadBlob(blob, 'hasil_nik_antropometri.xlsx');
+
+                showToast('File Excel berhasil diunduh', 'success');
+            } catch (err) {
+                console.error('Error export Excel:', err);
+                showToast('Export Excel gagal: ' + err.message + '. Gunakan Export CSV.', 'error');
+            }
+        }
+
+        // ============================================================
+        // EXPORT KE CSV — fallback tanpa library tambahan
+        // ============================================================
+        function exportToCSV() {
+            if (processedData.length === 0) {
+                showToast('Tidak ada data untuk diexport', 'error');
+                return;
+            }
+
+            try {
+                const headers = [
+                    'No', 'Nama', 'Tanggal Lahir', 'Usia (Bulan)', 'Jenis Kelamin',
+                    'NIK', 'BB Ideal (kg)', 'TB Ideal (cm)', 'Cara Ukur TB',
+                    'LILA (cm)', 'Lingkar Kepala (cm)'
+                ];
+
+                const csvRows = [headers.join(',')];
+
+                processedData.forEach(item => {
+                    const row = [
+                        item.no,
+                        csvEscape(item.nama),
+                        item.tanggalLahir,
+                        item.usiaBulan,
+                        item.jenisKelamin === 'male' ? 'Laki-laki' : 'Perempuan',
+                        item.nik,
+                        item.bbIdeal,
+                        item.tbIdeal,
+                        item.caraUkur,
+                        item.lila,
+                        item.lingkarKepala
+                    ];
+                    csvRows.push(row.join(','));
+                });
+
+                // Tambah BOM untuk kompatibilitas Excel Indonesia (UTF-8)
+                const csvString = '\uFEFF' + csvRows.join('\n');
+                const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+                downloadBlob(blob, 'hasil_nik_antropometri.csv');
+
+                showToast('File CSV berhasil diunduh', 'success');
+            } catch (err) {
+                console.error('Error export CSV:', err);
+                showToast('Export CSV gagal: ' + err.message, 'error');
+            }
+        }
+
+        /**
+         * Escape nilai untuk CSV (bungkus dengan quote jika mengandung koma/quote)
+         */
+        function csvEscape(value) {
+            const str = String(value);
+            if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+                return '"' + str.replace(/"/g, '""') + '"';
+            }
+            return str;
+        }
+
+        /**
+         * Fungsi download blob yang universal (bekerja di semua browser)
+         */
+        function downloadBlob(blob, filename) {
+            // Coba pakai URL.createObjectURL (paling reliable)
+            if (typeof URL !== 'undefined' && URL.createObjectURL) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                // Cleanup
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }, 200);
+                return;
+            }
+
+            // Fallback: gunakan data URI (untuk browser sangat lama)
+            const reader = new FileReader();
+            reader.onload = function() {
+                const dataUri = reader.result;
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = dataUri;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => document.body.removeChild(a), 200);
+            };
+            reader.readAsDataURL(blob);
+        }
+
+        // ============================================================
+        // RESET
+        // ============================================================
+        function resetAll() {
+            processedData = [];
+            document.getElementById('resultBody').innerHTML = '';
+            document.getElementById('statsSection').style.display = 'none';
+            document.getElementById('actionSection').style.display = 'none';
+            document.getElementById('tableSection').style.display = 'none';
+            document.getElementById('fileInfo').style.display = 'none';
+            document.getElementById('fileInput').value = '';
+        }
+
+        // ============================================================
+        // TOAST
+        // ============================================================
+        let toastTimer = null;
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            if (toastTimer) clearTimeout(toastTimer);
+            toast.className = 'toast toast-' + type;
+            const icon = type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation';
+            toast.innerHTML = '<i class="fas ' + icon + '"></i> ' + escapeHtml(message);
+            requestAnimationFrame(() => toast.classList.add('show'));
+            toastTimer = setTimeout(() => toast.classList.remove('show'), 5000);
+        }
+
+        // ============================================================
+        // PARTIKEL DEKORATIF
+        // ============================================================
+        function createParticles() {
+            const container = document.getElementById('particles');
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            for (let i = 0; i < 12; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.left = Math.random() * 100 + '%';
+                p.style.top = Math.random() * 100 + '%';
+                p.style.opacity = (Math.random() * 0.1 + 0.03).toFixed(2);
+                const size = (Math.random() * 3 + 1) + 'px';
+                p.style.width = size;
+                p.style.height = size;
+                p.style.animation = `floatGlow ${(Math.random() * 20 + 15).toFixed(1)}s ${(Math.random() * -20).toFixed(1)}s ease-in-out infinite`;
+                container.appendChild(p);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', createParticles);
+    </script>
+</body>
+</html>
